@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>edit playground</title>
+  <style>
+    :root{
+      --bg:#0b0f14; --panel:#0f141b; --border:#1c2636;
+      --fg:#e8eef6; --muted:#9fb0c3; --brand:#6c8cff; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:linear-gradient(180deg,#0a0e13 0%, #0b0f14 60%, #0a111a 100%);
+      color:var(--fg);
+      font-family:system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+      display:grid; grid-template-rows:auto 1fr auto; min-height:100%;
+    }
+
+    /* Header */
+    .top{background:linear-gradient(180deg,#0f141b,#0e131a); border-bottom:1px solid var(--border);
+      padding:12px 16px; display:flex; gap:10px; align-items:center; position:sticky; top:0; z-index:10}
+    .brand{font-weight:800}
+    .tabs{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap}
+    .tab{padding:6px 12px; border:1px solid var(--border); border-radius:10px; background:#121a2a; color:var(--fg); cursor:pointer}
+    .tab[aria-selected="true"]{outline:1px solid #2c3a56; background:#152238; font-weight:700}
+    .action{padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:#121a2a; color:var(--fg); cursor:pointer}
+
+    /* Main */
+    .main{display:grid; grid-template-columns: 1fr; gap:14px; padding:14px; max-width:1100px; margin:0 auto; width:100%}
+    .panel{background:linear-gradient(180deg,#0f151f,#0f141b); border:1px solid var(--border); border-radius:14px; padding:12px; box-shadow:var(--shadow)}
+    .label{font-size:12px; color:#8aa0b6; text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px}
+    .btn{padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:#121a2a; color:var(--fg); cursor:pointer}
+
+    /* Editor */
+    .editor-wrap{display:grid; grid-template-rows:auto auto 1fr auto; gap:10px; min-height:0}
+    .toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+    .bar{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+    .group{display:flex; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:10px; background:#121826}
+    .group label{font-size:12px; color:#9fb0c3}
+    .group select, .group input[type="number"]{
+      appearance:none; background:#0f141c; color:var(--fg); border:1px solid var(--border); border-radius:8px;
+      padding:6px 8px; font-size:13px; min-width:84px;
+    }
+    .group input[type="color"]{border:none; background:transparent; width:28px; height:28px; padding:0}
+    .editor{position:relative; min-height:340px; height:60vh; border:1px solid var(--border); border-radius:12px; background:#0f151e; overflow:hidden}
+    textarea{
+      width:100%; height:100%; resize:none; border:none; outline:none; background:transparent; color:var(--fg);
+      padding:14px;
+      font:15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+      caret-color:var(--brand); tab-size:2;
+    }
+    textarea::first-line{ line-height: 1 } /* erste Zeile kompakt */
+    textarea::placeholder{color:#6f7f93}
+    .status{display:flex; justify-content:space-between; padding:6px 10px; border-top:1px solid var(--border); color:#8ea0b7; font-size:12px; background:#0f151f}
+
+    /* Footer */
+    .footer{border-top:1px solid var(--border); background:linear-gradient(180deg,#0f141b,#0e131a);
+      padding:12px 16px; display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+    .kbd{padding:2px 6px; border:1px solid var(--border); border-radius:6px; background:#121826; color:#9fb0c3; font-size:12px}
+
+    /* Mono-Stack optional via class="mono" */
+    .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+
+    /* Responsiv kleine Anpassungen */
+    @media (max-width: 520px){
+      .group{flex:1 1 46%}
+      .toolbar, .bar {gap:6px}
+      .tab{padding:6px 10px}
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">edit playground</div>
+    <nav class="tabs" id="tabs"></nav>
+    <button class="action" id="addTab" type="button">+ Tab</button>
+  </header>
+
+  <main class="main">
+    <section class="panel editor-wrap">
+      <div class="toolbar">
+        <button class="btn" id="renameTab" type="button">Tab umbenennen</button>
+        <button class="btn" id="deleteTab" type="button">Tab löschen</button>
+        <button class="btn" id="downloadTxt" type="button">Als TXT exportieren</button>
+      </div>
+
+      <div class="bar" id="textControls">
+        <div class="group">
+          <label for="fontFamily">Schrift</label>
+          <select id="fontFamily"></select>
+        </div>
+
+        <div class="group">
+          <label for="fontSize">Größe</label>
+          <input id="fontSize" type="number" min="10" max="64" step="1" value="15">
+        </div>
+
+        <div class="group">
+          <label for="lineHeight">Zeilenabstand (ab 2. Zeile)</label>
+          <input id="lineHeight" type="number" min="1.0" max="3.0" step="0.1" value="1.6">
+        </div>
+
+        <div class="group">
+          <label for="letterSpacing">Buchst.-Abst.</label>
+          <input id="letterSpacing" type="number" min="-1" max="5" step="0.1" value="0">
+        </div>
+
+        <div class="group">
+          <label for="padding">Innenabstand</label>
+          <input id="padding" type="number" min="0" max="60" step="1" value="14">
+        </div>
+
+        <div class="group">
+          <label for="color">Textfarbe</label>
+          <input id="color" type="color" value="#e8eef6">
+        </div>
+
+        <div class="group">
+          <label for="bg">Hintergrund</label>
+          <input id="bg" type="color" value="#0f151e">
+        </div>
+
+        <div class="group">
+          <label for="indent">Einzug (Erstzeile)</label>
+          <input id="indent" type="number" min="0" max="80" step="1" value="0">
+        </div>
+      </div>
+
+      <div class="editor">
+        <textarea id="editor" placeholder="Schreibe hier"></textarea>
+      </div>
+
+      <div class="status">
+        <span id="status">Tab: Tab 1 • UTF‑8</span>
+        <span id="stats">0 Zeichen</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Shortcuts:</span>
+    <span class="kbd">Strg</span>+<span class="kbd">Enter</span> Export
+  </footer>
+
+  <script>
+  "use strict";
+
+  // Nur System-Font-Stacks (keine externen Fonts)
+  const FONT_OPTIONS = [
+    ['System Sans','system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif'],
+    ['System Serif','ui-serif, "Times New Roman", Times, "Noto Serif", "Liberation Serif", serif'],
+    ['System Mono','ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace']
+  ];
+
+  const defaultStyle = {
+    fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif',
+    fontSize: 15,
+    lineHeight: 1.6,
+    letterSpacing: 0,
+    padding: 14,
+    color: '#e8eef6',
+    bg: '#0f151e',
+    indent: 0
+  };
+
+  const state = {
+    tabs: [{ id: uid(), name: "Tab 1", text: "", style: { ...defaultStyle } }],
+    active: 0
+  };
+
+  const tabsEl = document.getElementById("tabs");
+  const editorEl = document.getElementById("editor");
+  const statusEl = document.getElementById("status");
+  const statsEl = document.getElementById("stats");
+
+  const fontFamilyEl = document.getElementById("fontFamily");
+  const fontSizeEl = document.getElementById("fontSize");
+  const lineHeightEl = document.getElementById("lineHeight");
+  const letterSpacingEl = document.getElementById("letterSpacing");
+  const paddingEl = document.getElementById("padding");
+  const colorEl = document.getElementById("color");
+  const bgEl = document.getElementById("bg");
+  const indentEl = document.getElementById("indent");
+
+  function uid(){ return Math.random().toString(36).slice(2,10); }
+  function activeTab(){ return state.tabs[state.active]; }
+  function sanitizeName(s){ return (s || "Unbenannt").trim() || "Unbenannt"; }
+  function updateStats(){ statsEl.textContent = (editorEl.value || "").length + " Zeichen"; }
+
+  function populateFonts(){
+    FONT_OPTIONS.forEach(([label, value])=>{
+      const opt = document.createElement('option');
+      opt.value = value; opt.textContent = label;
+      fontFamilyEl.appendChild(opt);
+    });
+  }
+
+  function renderTabsUI(){
+    tabsEl.innerHTML = "";
+    state.tabs.forEach((t, i) => {
+      const b = document.createElement("button");
+      b.className = "tab";
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(i === state.active));
+      b.textContent = t.name;
+      b.addEventListener("click", () => switchTab(i));
+      tabsEl.appendChild(b);
+    });
+  }
+
+  function switchTab(i){
+    if(i === state.active) return;
+    saveEditor();
+    state.active = i;
+    loadEditor();
+  }
+
+  function newTab(){
+    saveEditor();
+    state.tabs.push({ id: uid(), name: "Neuer Tab", text: "", style: { ...defaultStyle } });
+    state.active = state.tabs.length - 1;
+    loadEditor();
+  }
+
+  function renameActiveTab(){
+    const t = activeTab();
+    const nv = prompt("Neuer Tab-Name:", t.name);
+    if(nv !== null){
+      t.name = sanitizeName(nv);
+      renderTabsUI();
+      statusEl.textContent = "Tab: " + t.name + " • UTF‑8";
+    }
+  }
+
+  function deleteActiveTab(){
+    if(state.tabs.length === 1){
+      alert("Mindestens ein Tab muss bleiben.");
+      return;
+    }
+    if(confirm("Diesen Tab wirklich löschen?")){
+      state.tabs.splice(state.active, 1);
+      state.active = Math.max(0, state.active - 1);
+      loadEditor();
+    }
+  }
+
+  function loadEditor(){
+    const t = activeTab();
+    editorEl.value = t.text || "";
+    applyStyle(t.style);
+
+    fontFamilyEl.value = t.style.fontFamily;
+    fontSizeEl.value = t.style.fontSize;
+    lineHeightEl.value = t.style.lineHeight;
+    letterSpacingEl.value = t.style.letterSpacing;
+    paddingEl.value = t.style.padding;
+    colorEl.value = t.style.color;
+    bgEl.value = t.style.bg;
+    indentEl.value = t.style.indent;
+
+    editorEl.focus();
+    editorEl.setSelectionRange(editorEl.value.length, editorEl.value.length);
+    statusEl.textContent = "Tab: " + t.name + " • UTF‑8";
+    updateStats();
+    renderTabsUI();
+  }
+
+  function saveEditor(){
+    const t = activeTab();
+    t.text = editorEl.value || "";
+    t.style = readStyleFromControls();
+  }
+
+  function applyStyle(s){
+    editorEl.style.fontFamily = s.fontFamily;
+    editorEl.style.fontSize = s.fontSize + "px";
+    editorEl.style.lineHeight = s.lineHeight; // ab 2. Zeile
+    editorEl.style.letterSpacing = s.letterSpacing + "px";
+    editorEl.style.padding = s.padding + "px";
+    editorEl.style.color = s.color;
+    editorEl.style.background = s.bg;
+    editorEl.style.textIndent = s.indent + "px"; // Erstzeile
+  }
+
+  function readStyleFromControls(){
+    return {
+      fontFamily: fontFamilyEl.value,
+      fontSize: Number(fontSizeEl.value),
+      lineHeight: Number(lineHeightEl.value),
+      letterSpacing: Number(letterSpacingEl.value),
+      padding: Number(paddingEl.value),
+      color: colorEl.value,
+      bg: bgEl.value,
+      indent: Number(indentEl.value),
+    };
+  }
+
+  function onControlsChange(){
+    const style = readStyleFromControls();
+    applyStyle(style);
+    activeTab().style = style;
+  }
+
+  function exportTxt(){
+    saveEditor();
+    const name = (activeTab().name || "export").replace(/[\\/:*?"<>|]/g, "_");
+    const content = activeTab().text ?? "";
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + content], { type: "text/plain;charset=UTF-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name + ".txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+
+  // Buttons/Events
+  document.getElementById("addTab").addEventListener("click", newTab);
+  document.getElementById("renameTab").addEventListener("click", renameActiveTab);
+  document.getElementById("deleteTab").addEventListener("click", deleteActiveTab);
+  document.getElementById("downloadTxt").addEventListener("click", exportTxt);
+
+  [fontFamilyEl, fontSizeEl, lineHeightEl, letterSpacingEl, paddingEl, colorEl, bgEl, indentEl]
+    .forEach(el => el.addEventListener('input', onControlsChange));
+
+  document.addEventListener("keydown", (e) => {
+    if(e.ctrlKey && e.key === "Enter"){ e.preventDefault(); exportTxt(); }
+  });
+  editorEl.addEventListener("input", updateStats);
+
+  window.addEventListener("load", ()=>{
+    populateFonts();
+    loadEditor();
+  });
+  </script>
+</body>
+</html>
